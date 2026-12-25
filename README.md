@@ -1,81 +1,184 @@
-# Claude Certified Architect: Study Reference
+Claude Certified Architect: Study Reference
 
-**Covers 8 task statements:** 1.5, 1.7, 2.2, 4.2, 4.3, 4.4, 5.1, 5.4
+Covers 15 task statements: 1.1, 1.3, 1.4, 1.5, 1.7, 2.1, 2.2, 2.3, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.4
 
-> This is not the whole exam. The "How it may be asked" lines and the practice questions are my own, based on the task wording. Check the official exam guide for the real format and content.
+This is not the whole exam. The "How it may be asked" lines and the practice questions are my own, based on the task wording. Check the official exam guide for the real format and content.
 
-## How to review with this file
-1. Read the **Big picture** table.
-2. For each task, read the idea, then cover the **Do this** column of the mistakes table and guess it.
-3. Read **Similar things** and **Keywords**.
-4. Do the **Practice questions** without looking at the answers.
+How to review with this file
+Read the Big picture table.
+For each task, read the idea, then cover the Do this column of the mistakes table and guess it.
+Read Similar things and Keywords.
+Do the Practice questions without looking at the answers.
+Big picture
+Task	The question it answers	Short answer
+1.1 Agentic loop	How does an agent run until the task is done?	Follow stop_reason, return tool results
+1.3 Subagents	How do I spawn subagents and give them context?	Put everything in the prompt; spawn in parallel
+1.4 Workflows and handoff	How do I force step order and hand over to a human?	Gates in code, structured handoff
+1.5 Hooks	How do I enforce a rule or clean tool data?	Run my own code around tool calls
+5.2 Escalation	When do I solve, ask, or escalate?	Explicit criteria, not mood or confidence
+1.7 Sessions	How do I continue or branch earlier work?	Resume, fork, or start fresh
+2.2 MCP errors	How should a tool report a failure?	Say what failed and if a retry helps
+2.1 Tool descriptions	How does the model pick the right tool?	Clear descriptions with boundaries
+2.3 Tool distribution	Which tools does each agent get?	Few tools, scoped by role
+4.1 Explicit criteria	How do I reduce false positives?	Say exactly what to report and skip
+4.2 Few-shot	How do I get consistent output and judgment?	Show 2-4 targeted examples
+4.3 Structured output	How do I get output in a fixed shape?	Tool use with a JSON schema
+4.4 Validation and retry	How do I fix bad extractions?	Check in code, then retry or flag
+5.1 Conversation context	How do I keep important facts in a long chat?	Keep exact facts visible, remove noise
+5.4 Large codebases	How do I survive a long exploration?	Save findings outside the context
+When to use each technique
+Technique	Use it when...	Examples
+Trimming	A tool returns far more than you need	40-field lookup_order; large user profile API
+Case facts block	Exact values must survive the whole chat	Promised refund of $247.50; order IDs for 3 open complaints
+Summary first + headers	A long combined input hides things	6 subagent reports to synthesize; review results from 20 files
+Structured subagent output	Another agent will use the results	Market research with dates and sources; security findings with file, line, severity
+Scratchpad file	You will need findings later	Architecture notes on a new codebase; list of suspects while debugging
+Subagent	Exploring creates a lot of noise	"Find all test files"; "Trace refund flow dependencies"
+/compact	Context is filling up (save findings first)	Huge grep output; long test logs
+State manifest	A workflow may crash and resume	2-hour multi-agent research; migrating 500 files in batches
+PreToolUse hook	An action must be blocked or changed	Refund over $500; DROP TABLE on production
+PostToolUse hook	Results need cleaning every time	Unix time to ISO 8601; status 2 to "shipped"
+Structured MCP error	A tool fails and the agent must choose what to do	Timeout (retry); no permission (escalate)
+Explicit criteria	Findings are noisy or vague	Report bugs and security, skip style
+Disable a category	One finding type is mostly wrong	Pause style, keep security
+Few-shot	Output or judgment is inconsistent	Review comment format; extracting "a pinch of salt"
+Tool use + strict schema	Code will read the output, so the shape must be right	Invoice extraction; ticket classification
+tool_choice: auto	A tool is needed only sometimes	Support chatbot with lookup_order
+tool_choice: any	A tool is required, but the model must choose	Unknown file: invoice, contract or receipt
+Forced tool	One specific tool must run first	extract_metadata before enrichment
+Nullable field	The data may be missing	PO number; author name
+Code validation	The shape is right but the meaning may be wrong	Items don't match the total; end date before start date
+Retry with error feedback	The model made a fixable mistake	Wrong date format; value in the wrong field
+Flag for review	The source is wrong or contradicts itself	30 days on page 1, 60 days on page 8; wrong printed total
+detected_pattern	Developers keep dismissing findings	Noisy unused_variable rule
+--resume	The old context is still valid	Continue yesterday's bug investigation on the same code
+fork_session	You want to try two paths	Unit vs integration test strategy; two refactoring designs
+New session + summary	Old tool results are stale	Big refactor merged overnight; database schema changed
+Prerequisite gate	A step must happen before another	Verify identity before a refund
+Parallel decomposition	One message has several concerns	Late order + double charge + address change
+Structured handoff	A human takes over without the chat	Refund that needs approval
+Escalation	Human requested, policy gap, or no progress	Competitor price match
+Ask for identifier	Several records match	3 accounts named "Ahmed Ali"
+Agentic loop	The model must decide the next step from results	Debugging a failing test; investigating an order
+Safety cap	Protect against an endless loop (backup only)	High limit, then log and escalate
+Rich tool description	The model confuses similar tools	get_customer vs lookup_order
+Rename or split a tool	Tools overlap or one does too much	analyze_document into 3 tools
+Scoped tools	Each agent has a clear role	Synthesizer without web_search
+Constrained tool	A generic tool could be misused	load_document instead of fetch_url
+Limited cross-role tool	A simple need from another role is frequent	verify_fact; get_order_status
+1.1 Agentic loops
 
-## Big picture
+Idea: Send a request, run the tools the model asks for, return the results, and repeat until the model is done.
 
-| Task | The question it answers | Short answer |
-|---|---|---|
-| 1.5 Hooks | How do I enforce a rule or clean tool data? | Run my own code around tool calls |
-| 1.7 Sessions | How do I continue or branch earlier work? | Resume, fork, or start fresh |
-| 2.2 MCP errors | How should a tool report a failure? | Say what failed and if a retry helps |
-| 4.2 Few-shot | How do I get consistent output and judgment? | Show 2-4 targeted examples |
-| 4.3 Structured output | How do I get output in a fixed shape? | Tool use with a JSON schema |
-| 4.4 Validation and retry | How do I fix bad extractions? | Check in code, then retry or flag |
-| 5.1 Conversation context | How do I keep important facts in a long chat? | Keep exact facts visible, remove noise |
-| 5.4 Large codebases | How do I survive a long exploration? | Save findings outside the context |
+بالعربي: طول ما stop_reason هو tool_use كمّل، ولما يبقى end_turn خلصنا.
 
-## When to use each technique
+Analogy: A doctor orders a test, reads the result, then decides the next step. The visit does not end after exactly 3 tests.
 
-| Technique | Use it when... | Examples |
-|---|---|---|
-| **Trimming** | A tool returns far more than you need | 40-field `lookup_order`; large user profile API |
-| **Case facts block** | Exact values must survive the whole chat | Promised refund of $247.50; order IDs for 3 open complaints |
-| **Summary first + headers** | A long combined input hides things | 6 subagent reports to synthesize; review results from 20 files |
-| **Structured subagent output** | Another agent will use the results | Market research with dates and sources; security findings with file, line, severity |
-| **Scratchpad file** | You will need findings later | Architecture notes on a new codebase; list of suspects while debugging |
-| **Subagent** | Exploring creates a lot of noise | "Find all test files"; "Trace refund flow dependencies" |
-| **`/compact`** | Context is filling up (save findings first) | Huge `grep` output; long test logs |
-| **State manifest** | A workflow may crash and resume | 2-hour multi-agent research; migrating 500 files in batches |
-| **`PreToolUse` hook** | An action must be blocked or changed | Refund over $500; `DROP TABLE` on production |
-| **`PostToolUse` hook** | Results need cleaning every time | Unix time to ISO 8601; status `2` to `"shipped"` |
-| **Structured MCP error** | A tool fails and the agent must choose what to do | Timeout (retry); no permission (escalate) |
-| **Few-shot** | Output or judgment is inconsistent | Review comment format; extracting "a pinch of salt" |
-| **Tool use + strict schema** | Code will read the output, so the shape must be right | Invoice extraction; ticket classification |
-| **`tool_choice: auto`** | A tool is needed only sometimes | Support chatbot with `lookup_order` |
-| **`tool_choice: any`** | A tool is required, but the model must choose | Unknown file: invoice, contract or receipt |
-| **Forced tool** | One specific tool must run first | `extract_metadata` before enrichment |
-| **Nullable field** | The data may be missing | PO number; author name |
-| **Code validation** | The shape is right but the meaning may be wrong | Items don't match the total; end date before start date |
-| **Retry with error feedback** | The model made a fixable mistake | Wrong date format; value in the wrong field |
-| **Flag for review** | The source is wrong or contradicts itself | 30 days on page 1, 60 days on page 8; wrong printed total |
-| **`detected_pattern`** | Developers keep dismissing findings | Noisy `unused_variable` rule |
-| **`--resume`** | The old context is still valid | Continue yesterday's bug investigation on the same code |
-| **`fork_session`** | You want to try two paths | Unit vs integration test strategy; two refactoring designs |
-| **New session + summary** | Old tool results are stale | Big refactor merged overnight; database schema changed |
+ts
+while (true) {
+  const res = await client.messages.create({ model, max_tokens: 4096, tools, messages });
+  messages.push({ role: "assistant", content: res.content });
+  if (res.stop_reason !== "tool_use") break;   // also handle max_tokens etc.
 
----
+  const results = [];
+  for (const b of res.content) {
+    if (b.type !== "tool_use") continue;
+    results.push({ type: "tool_result", tool_use_id: b.id,
+                   content: await runTool(b.name, b.input) });
+  }
+  messages.push({ role: "user", content: results });
+}
+Model-driven: Claude picks the next tool from the context. Good for open tasks.
+Fixed sequence: your code picks the steps. Good when steps never change.
+The common mistakes
+Mistake	Why it's bad	Do this
+Stopping when the text says "done"	Wording changes and can mislead	Check stop_reason
+Stopping because there is text	A reply can have text and a tool call	Check stop_reason
+Using a low iteration cap as the main stop	Unfinished work is cut off	Stop on end_turn; keep a high safety cap
+Removing the cap completely	A failing tool can loop forever	On hitting the cap, log and escalate
+Not returning tool results	The model can't continue	Append them with the same tool_use_id
 
-# 1.5 Agent SDK hooks
+How it may be asked: Which loop design is an anti-pattern? Read for words like NOT, best and anti-pattern.
 
-**Idea:** A hook is your own code that runs before or after a tool call. The model cannot skip it.
+1.3 Subagent spawning and context passing
 
-**بالعربي:** كود بتاعك بيشتغل قبل أو بعد الـ tool، والموديل ما يقدرش يتخطاه.
+Idea: A subagent knows only what you put in its prompt.
 
-**Analogy:** A "no knives" sign is a prompt. The airport scanner is a hook.
+بالعربي: الـ subagent ما يعرفش أي حاجة غير اللي تبعتهاله في الـ prompt.
 
-## Key points
+Important: Fork vs Subagent. To compare two approaches from one shared analysis, use a fork. A fork keeps the history. A subagent starts without it.
 
-| Hook | When it runs | What you use it for |
-|---|---|---|
-| `PreToolUse` | Before the tool runs | Block or change the call |
-| `PostToolUse` | After the tool returns | Change the result before the model reads it |
+ts
+allowedTools: ["Task", "Read"],          // coordinator needs "Task"
+agents: {
+  "web-researcher": {
+    description: "Finds recent sources on a topic",
+    prompt: "You are a research specialist...",
+    tools: ["WebSearch", "WebFetch"],
+  },
+}
+The exam says Task. Newer versions call this tool Agent.
+Pass complete findings, with source URLs, document names and page numbers.
+Parallel: the coordinator sends several Task calls in one response.
+Give goals and quality criteria, not step-by-step instructions.
+The common mistakes
+Mistake	Why it's bad	Do this
+Assuming the subagent saw the chat	It invents or misses facts	Put full findings in the prompt
+Forgetting "Task" in allowedTools	Spawning does not work as intended	Add it
+One Task call per turn	Independent jobs wait for each other	Several calls in one response
+Very detailed step lists	The subagent can't adapt	State goals and quality criteria
+Plain text findings	Sources get lost	Structured content plus metadata
 
-- A **prompt** is probabilistic: the model usually follows it.
-- A **hook** is deterministic: the rule runs every time.
-- Use hooks for money, security and compliance. Use prompts for tone and style.
+How it may be asked: A synthesis report has no citations, or research runs too slowly.
 
-## Example
+1.4 Multi-step workflows, enforcement and handoff
 
-```ts
+Idea: If a step must happen first, enforce it in code. When a human takes over, give them everything they need.
+
+بالعربي: الخطوة الإجبارية تتفرض بالكود، والتسليم للإنسان يكون كامل ومنظم.
+
+Analogy: An ATM does not ask you to enter the PIN first. It will not give money without it.
+
+ts
+// PostToolUse on get_customer
+if (result.verified) verifiedId = result.customerId;
+
+// PreToolUse on process_refund: the gate
+if (!verifiedId || input.customerId !== verifiedId)
+  return deny("Verify the customer with get_customer first.");
+
+Several concerns: split them, investigate in parallel with shared context, then give one answer.
+
+json
+{ "customerId": "C-1042", "rootCause": "Wrong product code shipped",
+  "refundAmount": 180, "recommendedAction": "Approve refund, arrange pickup",
+  "alreadyDone": ["identity verified", "order confirmed"] }
+The common mistakes
+Mistake	Why it's bad	Do this
+Ordering rules only in the prompt	Non-zero failure rate	Use a prerequisite gate
+Handling only the first concern	The customer must ask again	Split into all items
+Investigating one by one from zero	Slow and repeats work	Parallel, with shared context
+"Customer needs help" as a handoff	The human starts from zero	ID, root cause, amount, action
+
+How it may be asked: An agent sometimes refunds without verifying identity. What is the best fix?
+
+1.5 Agent SDK hooks
+
+Idea: A hook is your own code that runs before or after a tool call. The model cannot skip it.
+
+بالعربي: كود بتاعك بيشتغل قبل أو بعد الـ tool، والموديل ما يقدرش يتخطاه.
+
+Analogy: A "no knives" sign is a prompt. The airport scanner is a hook.
+
+Key points
+Hook	When it runs	What you use it for
+PreToolUse	Before the tool runs	Block or change the call
+PostToolUse	After the tool returns	Change the result before the model reads it
+A prompt is probabilistic: the model usually follows it.
+A hook is deterministic: the rule runs every time.
+Use hooks for money, security and compliance. Use prompts for tone and style.
+Example
+ts
 // PreToolUse: block refunds over $500 and give another path
 if (amount > 500) return { hookSpecificOutput: {
   hookEventName: "PreToolUse",
@@ -94,137 +197,195 @@ hooks: {
   PreToolUse:  [{ matcher: "mcp__shop__process_refund", hooks: [limitRefunds] }],
   PostToolUse: [{ matcher: "mcp__shop__get_order",      hooks: [normalize] }],
 }
-```
+The common mistakes
+Mistake	Why it's bad	Do this
+Writing "NEVER refund over $500" in the prompt only	The model can still do it sometimes	Block it with a PreToolUse hook
+Using PostToolUse to block an action	The action already happened	Block before the call with PreToolUse
+Denying without a reason or next step	The agent is stuck or tries again	Name the other path, such as escalation
+Asking the model to convert every date format	It costs tokens and can be wrong	Normalize in a PostToolUse hook
 
-## The common mistakes
+How it may be asked: "The prompt says verify identity first, but this fails 3% of the time. What is the best fix?" Answer: a programmatic gate or hook.
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| Writing "NEVER refund over $500" in the prompt only | The model can still do it sometimes | Block it with a `PreToolUse` hook |
-| Using `PostToolUse` to block an action | The action already happened | Block before the call with `PreToolUse` |
-| Denying without a reason or next step | The agent is stuck or tries again | Name the other path, such as escalation |
-| Asking the model to convert every date format | It costs tokens and can be wrong | Normalize in a `PostToolUse` hook |
+1.7 Session state, resumption and forking
 
-**How it may be asked:** "The prompt says verify identity first, but this fails 3% of the time. What is the best fix?" Answer: a programmatic gate or hook.
+Idea: Resume continues a conversation. Fork copies it to try another path. A fresh session with a summary drops outdated data.
 
----
+بالعربي: resume تكمل، fork تتفرع وتجرب طريق تاني، fresh تبدأ نضيف بملخص.
 
-# 1.7 Session state, resumption and forking
+Analogy: Like git: continue your branch, create a new branch, or start from a clean checkout with notes.
 
-**Idea:** Resume continues a conversation. Fork copies it to try another path. A fresh session with a summary drops outdated data.
-
-**بالعربي:** resume تكمل، fork تتفرع وتجرب طريق تاني، fresh تبدأ نضيف بملخص.
-
-**Analogy:** Like git: continue your branch, create a new branch, or start from a clean checkout with notes.
-
-## Which one do I use?
-
-| Situation | Choice |
-|---|---|
-| The old context is still correct | Resume |
-| A few files changed | Resume and name the changed files |
-| Many files changed, old tool results are wrong | New session with a structured summary |
-| Compare two approaches from the same analysis | Fork |
-
-## Example
-
-```bash
+Which one do I use?
+Situation	Choice
+The old context is still correct	Resume
+A few files changed	Resume and name the changed files
+Many files changed, old tool results are wrong	New session with a structured summary
+Compare two approaches from the same analysis	Fork
+Example
+bash
 claude --resume auth-investigation                  # continue a named session
 claude --resume auth-investigation --fork-session   # branch from it
-```
-
-```text
+text
 Since last session I changed auth/token.ts (added refresh logic).
 Re-read that file and update your analysis. Do not explore everything again.
-```
+In the Agent SDK: resume with forkSession (TypeScript) or fork_session (Python).
+A fork copies the conversation, not the files. If both branches edit code, use separate git worktrees.
+The common mistakes
+Mistake	Why it's bad	Do this
+Resuming after a big refactor	The agent trusts old file contents	Start fresh with a structured summary
+Saying only "some code changed"	The agent must guess or re-read everything	Name the files and what changed
+Forking to fix a forgetful session	The fork copies the same noisy history	Use a scratchpad and subagents
+Thinking a fork isolates file edits	Both branches can change the same files	Use separate git worktrees
 
-- In the Agent SDK: `resume` with `forkSession` (TypeScript) or `fork_session` (Python).
-- A fork copies the **conversation**, not the **files**. If both branches edit code, use separate git worktrees.
+How it may be asked: You analyzed a service yesterday and it changed overnight. Or you want to compare two testing strategies.
 
-## The common mistakes
+2.1 Tool interfaces: descriptions and boundaries
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| Resuming after a big refactor | The agent trusts old file contents | Start fresh with a structured summary |
-| Saying only "some code changed" | The agent must guess or re-read everything | Name the files and what changed |
-| Forking to fix a forgetful session | The fork copies the same noisy history | Use a scratchpad and subagents |
-| Thinking a fork isolates file edits | Both branches can change the same files | Use separate git worktrees |
+Idea: The model picks a tool mainly by reading its description.
 
-**How it may be asked:** You analyzed a service yesterday and it changed overnight. Or you want to compare two testing strategies.
+بالعربي: الـ description هو اللي الموديل بيختار بيه. لو ضعيف أو متشابه هيغلط.
 
----
+Analogy: Two doors both labeled "Office" make you guess. "Billing" and "Support" do not.
 
-# 2.2 Structured error responses for MCP tools
+ts
+{ name: "extract_web_results",
+  description: `Extracts titles and snippets from web search results.
+Input: raw results from web_search.
+Example: "list the sources found about market growth".
+Do NOT use for uploaded files; use extract_data_points.` }
 
-**Idea:** An error must tell the agent what happened and what to do next.
+A good description has: purpose, input format, output, example query, edge cases, and when not to use it.
 
-**بالعربي:** الـ error لازم يقول إيه اللي حصل، وأعمل إيه بعده.
+Problem	Fix
+Short descriptions	Add detail and boundaries
+Two tools overlap	Rename and rewrite
+One tool does too much	Split it (extract_data_points, summarize_content, verify_claim_against_source)
+Too many tools	Distribute by role (Task 2.3)
+The common mistakes
+Mistake	Why it's bad	Do this
+One-line descriptions	The model guesses	Add inputs, examples, boundaries
+Near-identical tools	Misrouting	Rename and differentiate
+One "do everything" tool	Unclear input and output	Split by purpose
+Keyword rules in the system prompt	They can override descriptions	Review the wording
+Adding few-shot or a router first	The root cause stays	Fix the descriptions first
 
-**Analogy:** "Payment failed" is useless. "Card expired, use another card" leads to an action.
+How it may be asked: The agent calls get_customer instead of lookup_order. What is the first fix?
 
-## The four error types
+2.2 Structured error responses for MCP tools
 
-| Category | Example | Retry? | The agent should |
-|---|---|---|---|
-| Transient | Timeout, service down | Yes, with a limit | Wait and try again |
-| Validation | Wrong order ID format | Not with the same input | Fix the input, then call again |
-| Business | Refund over the policy limit | No | Explain to the customer or escalate |
-| Permission | No access to the record | No | Escalate or use another path |
+Idea: An error must tell the agent what happened and what to do next.
 
-## Example
+بالعربي: الـ error لازم يقول إيه اللي حصل، وأعمل إيه بعده.
 
-```ts
+Analogy: "Payment failed" is useless. "Card expired, use another card" leads to an action.
+
+The four error types
+Category	Example	Retry?	The agent should
+Transient	Timeout, service down	Yes, with a limit	Wait and try again
+Validation	Wrong order ID format	Not with the same input	Fix the input, then call again
+Business	Refund over the policy limit	No	Explain to the customer or escalate
+Permission	No access to the record	No	Escalate or use another path
+Example
+ts
 return { isError: true, content: [{ type: "text", text: JSON.stringify({
   errorCategory: "business",
   isRetryable: false,
   description: "Refund exceeds the $500 limit",
   customerMessage: "A team member must approve this refund." }) }] };
-```
-
-- **Empty result:** `isError: false` with `[]` means the search worked and found nothing.
-- **Access failure:** `isError: true` means the search did not work.
-- The task text uses both `isRetryable` and `retriable`. The meaning is the same.
-
-## Subagents and errors
-1. The subagent retries transient errors itself.
-2. If it cannot solve the error, it sends the coordinator: the error type, what it tried, and the partial results.
-
-```json
+Empty result: isError: false with [] means the search worked and found nothing.
+Access failure: isError: true means the search did not work.
+The task text uses both isRetryable and retriable. The meaning is the same.
+Subagents and errors
+The subagent retries transient errors itself.
+If it cannot solve the error, it sends the coordinator: the error type, what it tried, and the partial results.
+json
 { "status": "partial", "errorCategory": "transient",
   "attempted": "search 2026 orders, 3 tries",
   "partialResults": "2025 orders: 12 found", "missing": "2026 orders" }
-```
+The common mistakes
+Mistake	Why it's bad	Do this
+"Operation failed"	The coordinator can't choose an action	Send the category and details
+Retrying business or permission errors	Same answer every time	Escalate or explain
+[] when the call failed	Looks like "no orders exist"	Return an error
+One failure stops everything	Good results are lost	Return partial results
 
-## The common mistakes
+How it may be asked: A tool times out and returns an empty list. Or an agent keeps retrying a policy violation.
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| "Operation failed" | The coordinator can't choose an action | Send the category and details |
-| Retrying business or permission errors | Same answer every time | Escalate or explain |
-| `[]` when the call failed | Looks like "no orders exist" | Return an error |
-| One failure stops everything | Good results are lost | Return partial results |
+2.3 Tool distribution and tool choice
 
-**How it may be asked:** A tool times out and returns an empty list. Or an agent keeps retrying a policy violation.
+Idea: Give each agent only the tools its job needs.
 
----
+بالعربي: أدوات قليلة حسب الدور. الحاجة البسيطة المتكررة ليها tool محدودة، والمعقدة ترجع للـ coordinator.
 
-# 4.2 Few-shot prompting
+Analogy: A chef with 5 knives picks the right one faster than a chef with 18.
 
-**Idea:** Do not only describe what you want. Show 2-4 examples of hard cases, with the reason for each choice.
+ts
+const agents = {
+  researcher:  { tools: ["web_search", "load_document"] },
+  synthesizer: { tools: ["verify_fact", "write_report"] }, // no web_search
+};
 
-**بالعربي:** ما توصفش بس، وري الموديل أمثلة للحالات الصعبة ومعاها السبب.
+// Turn 1: this tool must run first
+tool_choice: { type: "tool", name: "extract_metadata" }
+// Turn 2 and later
+tool_choice: { type: "auto" }
+About 4-5 focused tools is better than 18. More tools make selection less reliable.
+Replace a generic fetch_url with load_document, which checks the URL.
+Simple frequent checks use verify_fact. Complex cases go through the coordinator.
+any means the model must call a tool and cannot reply with plain text.
+The common mistakes
+Mistake	Why it's bad	Do this
+Giving every agent all tools	Wrong tool selection	Scope tools by role
+Giving the synthesizer web_search	It starts doing research	Give verify_fact only
+Using a generic tool	It can be used for unintended things	Use a narrow, validated tool
+Sending every small check to the coordinator	Slow round trips	Add a limited cross-role tool
+Forcing the same tool every turn	The agent can't move on	Force once, then auto
 
-**Analogy:** A new developer learns more from three real review comments than from "write good comments".
+How it may be asked: A synthesis agent searches the web when it should not, or a coordinator is slowed by many small fact checks.
 
-## Use it for
-- A consistent output format (location, issue, severity, fix)
-- Ambiguous cases, such as choosing between two tools
-- Fewer false positives (acceptable pattern vs real problem)
-- Extraction from different document shapes (inline citations vs bibliography)
+4.1 Explicit criteria to reduce false positives
 
-## Example
+Idea: Do not say "be careful". Say exactly what to report and what to skip.
 
-```xml
+بالعربي: حدد إيه اللي يتبلغ وإيه اللي يتساب. لو category مزعجة، اقفلها هي بس لحد ما تصلحها.
+
+Analogy: "Stop suspicious people" is vague. "Stop anyone without a badge" is precise.
+
+Vague	Explicit
+"Check that comments are accurate"	"Flag a comment only when it contradicts the code"
+"Be conservative"	"Report bugs and security issues; skip minor style"
+text
+critical: SQL built from user input
+medium:   external call with no error handling
+low:      misleading variable name
+(give a code example for each level)
+A category is a type of finding (security, bugs, style, comments). detected_pattern is the exact trigger inside it.
+One noisy category destroys trust in the accurate ones. Disable only that category, fix its prompt, test, and enable it again.
+Disabling is temporary first aid. Better criteria and examples are the real fix.
+Read the number carefully: "80% wrong" is bad, "95% correct" is good.
+The common mistakes
+Mistake	Why it's bad	Do this
+"Be conservative" or "high confidence only"	No clear rule to follow	List categories to report and skip
+Severity names with no examples	Labels change between runs	Add a code example per level
+Stopping the whole agent	Accurate findings are lost too	Disable only the noisy category
+Keeping a noisy category on	Developers ignore everything	Pause it while you fix it
+
+How it may be asked: Developers ignore all findings because one category is often wrong. What do you do first?
+
+4.2 Few-shot prompting
+
+Idea: Do not only describe what you want. Show 2-4 examples of hard cases, with the reason for each choice.
+
+بالعربي: ما توصفش بس، وري الموديل أمثلة للحالات الصعبة ومعاها السبب.
+
+Analogy: A new developer learns more from three real review comments than from "write good comments".
+
+Use it for
+A consistent output format (location, issue, severity, fix)
+Ambiguous cases, such as choosing between two tools
+Fewer false positives (acceptable pattern vs real problem)
+Extraction from different document shapes (inline citations vs bibliography)
+Example
+xml
 <example>
   <code>catch (e) {}  // in payment code</code>
   <finding>{"location":"pay.ts:42","issue":"error swallowed","severity":"high","fix":"log and rethrow"}</finding>
@@ -235,38 +396,29 @@ return { isError: true, content: [{ type: "text", text: JSON.stringify({
   <finding>none</finding>
   <why>The failure is intentional and harmless.</why>
 </example>
-```
-
-```text
+text
 "a pinch of salt"  -> {"amount":"a pinch","unit":null}
 "200g flour"       -> {"amount":200,"unit":"g"}
 (no temperature)   -> {"temperature":null}
-```
+The common mistakes
+Mistake	Why it's bad	Do this
+Many easy, similar examples	Wastes tokens and the model copies them	Use 2-4 different hard cases
+Only examples that report a problem	The model flags everything	Add "do not flag" examples
+No reason in the example	The model can't apply it to new cases	Explain why you chose that answer
+Expecting a guarantee	Few-shot is still probabilistic	Use hooks, schemas or code checks
 
-## The common mistakes
+How it may be asked: "Detailed instructions still give inconsistent output. What next?" Answer: targeted few-shot examples.
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| Many easy, similar examples | Wastes tokens and the model copies them | Use 2-4 different hard cases |
-| Only examples that report a problem | The model flags everything | Add "do not flag" examples |
-| No reason in the example | The model can't apply it to new cases | Explain why you chose that answer |
-| Expecting a guarantee | Few-shot is still probabilistic | Use hooks, schemas or code checks |
+4.3 Structured output with tool use and JSON schemas
 
-**How it may be asked:** "Detailed instructions still give inconsistent output. What next?" Answer: targeted few-shot examples.
+Idea: Give the model a tool whose input is your schema. Read the data from the tool_use block.
 
----
+بالعربي: ادي الموديل tool الـ input بتاعها هو الـ schema، واقرا الداتا من tool_use.
 
-# 4.3 Structured output with tool use and JSON schemas
+Analogy: A form keeps the shape correct, but someone can still write the wrong number in a box.
 
-**Idea:** Give the model a tool whose input is your schema. Read the data from the `tool_use` block.
-
-**بالعربي:** ادي الموديل tool الـ input بتاعها هو الـ schema، واقرا الداتا من `tool_use`.
-
-**Analogy:** A form keeps the shape correct, but someone can still write the wrong number in a box.
-
-## Example
-
-```ts
+Example
+ts
 const tools = [{
   name: "extract_invoice",
   description: "Extract data from an invoice",
@@ -284,134 +436,111 @@ const tools = [{
   },
 }];
 // data = response.content.find(b => b.type === "tool_use").input
-```
+tool_choice
+Value	Meaning	Use when
+{type: "auto"}	The model may call a tool or answer in text	A tool is needed only sometimes
+{type: "any"}	It must call a tool, and it picks which one	The document type is unknown
+{type: "tool", name: "extract_metadata"}	It must call this tool	This step must run first
 
-## tool_choice
+Easy rule: sometimes = auto. Always, but I don't know which = any. Always, and I know which = forced.
 
-| Value | Meaning | Use when |
-|---|---|---|
-| `{type: "auto"}` | The model may call a tool or answer in text | A tool is needed only sometimes |
-| `{type: "any"}` | It must call a tool, and it picks which one | The document type is unknown |
-| `{type: "tool", name: "extract_metadata"}` | It must call this tool | This step must run first |
+Schema design
+Make a field nullable when the document may not contain it.
+Add unclear for ambiguous cases, and other plus a detail field for new categories.
+Put format rules in the prompt, such as "dates as YYYY-MM-DD".
+Two types of errors
+Type	Examples	Who catches it
+Syntax / schema	Broken JSON, wrong type, missing field, value not in the enum	Tool use with strict: true
+Semantic	Wrong sum, end date before start date, age -5, discount 150, phone in the email field	Your code
 
-**Easy rule:** sometimes = `auto`. Always, but I don't know which = `any`. Always, and I know which = forced.
+Note on current docs (checked 2026-12-23): some newer models, such as Opus 5.5 and Sonnet 5.5, reject any and forced tool choice. There you use auto with strict tools, or structured outputs. For the exam, know all three values.
 
-## Schema design
-- Make a field **nullable** when the document may not contain it.
-- Add `unclear` for ambiguous cases, and `other` plus a detail field for new categories.
-- Put format rules in the prompt, such as "dates as YYYY-MM-DD".
+The common mistakes
+Mistake	Why it's bad	Do this
+All fields required and non-null	The model invents missing values	Make uncertain fields nullable
+Enum without other or unclear	The model is forced into a wrong category	Add them, plus a detail field
+Thinking valid JSON means correct data	The meaning can still be wrong	Validate in code
+Using auto when you must get data	The model may answer in text	Use any or forced, where the model supports it
+Forcing one tool for unknown documents	Data is squeezed into the wrong schema	Use any
 
-## Two types of errors
+How it may be asked: An unknown document type, a step that must run first, or valid JSON with wrong totals.
 
-| Type | Examples | Who catches it |
-|---|---|---|
-| Syntax / schema | Broken JSON, wrong type, missing field, value not in the enum | Tool use with `strict: true` |
-| Semantic | Wrong sum, end date before start date, age -5, discount 150, phone in the email field | Your code |
+4.4 Validation, retry and feedback loops
 
-**Note on current docs (checked 2026-12-23):** some newer models, such as Opus 5.5 and Sonnet 5.5, reject `any` and forced tool choice. There you use `auto` with strict tools, or structured outputs. For the exam, know all three values.
+Idea: Check the output in code. If the model made a mistake, send it the exact error. If the source is wrong or incomplete, flag it.
 
-## The common mistakes
+بالعربي: لو الموديل غلط → retry. لو المستند نفسه غلط أو ناقص → flag أو null.
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| All fields required and non-null | The model invents missing values | Make uncertain fields nullable |
-| Enum without `other` or `unclear` | The model is forced into a wrong category | Add them, plus a detail field |
-| Thinking valid JSON means correct data | The meaning can still be wrong | Validate in code |
-| Using `auto` when you must get data | The model may answer in text | Use `any` or forced, where the model supports it |
-| Forcing one tool for unknown documents | Data is squeezed into the wrong schema | Use `any` |
+Analogy: "Your total in question 3 is wrong" helps a student. "Try again" does not.
 
-**How it may be asked:** An unknown document type, a step that must run first, or valid JSON with wrong totals.
+Retry with error feedback
 
----
-
-# 4.4 Validation, retry and feedback loops
-
-**Idea:** Check the output in code. If the model made a mistake, send it the exact error. If the source is wrong or incomplete, flag it.
-
-**بالعربي:** لو الموديل غلط → retry. لو المستند نفسه غلط أو ناقص → flag أو null.
-
-**Analogy:** "Your total in question 3 is wrong" helps a student. "Try again" does not.
-
-## Retry with error feedback
 Send all three things:
-1. The original document
-2. The failed extraction
-3. The specific validation errors
+
+The original document
+The failed extraction
+The specific validation errors
 
 Limit the number of retries.
 
-```ts
+ts
 prompt = `Document: ${doc}
 Your previous extraction: ${JSON.stringify(result)}
 Errors: ${errors.join("; ")}
 Re-check the document and fix these.`;
-```
-
-## Will a retry help?
-
-| Problem | Retry? |
-|---|---|
-| Wrong format, value in wrong field, missed item | Yes |
-| The data is only in a file you did not send | No: send the file or return `null` |
-| The document contradicts itself (30 days and 60 days) | No: return both and flag |
-| The document's own total is wrong | No: flag for a human |
-
-```json
+Will a retry help?
+Problem	Retry?
+Wrong format, value in wrong field, missed item	Yes
+The data is only in a file you did not send	No: send the file or return null
+The document contradicts itself (30 days and 60 days)	No: return both and flag
+The document's own total is wrong	No: flag for a human
+json
 { "stated_total": 500, "calculated_total": 450, "conflict_detected": true }
-```
+detected_pattern (finding false positives)
 
-## detected_pattern (finding false positives)
 A tag that names what triggered a finding.
 
-```json
+json
 { "issue": "Unused variable", "detected_pattern": "unused_variable" }
-```
 
 The loop:
-1. Tag every finding.
-2. Save which findings developers dismiss.
-3. Compare the dismissal **rate** of each pattern.
-4. Read a sample and find the common cause.
-5. Fix the prompt and add few-shot examples.
-6. Measure the rate again.
 
-## The common mistakes
+Tag every finding.
+Save which findings developers dismiss.
+Compare the dismissal rate of each pattern.
+Read a sample and find the common cause.
+Fix the prompt and add few-shot examples.
+Measure the rate again.
+The common mistakes
+Mistake	Why it's bad	Do this
+"It's wrong, try again"	The model does not know what to fix	Send the document, old output and errors
+Retrying for missing data	The model may invent it	Provide the source or return null
+Retrying until conflicting numbers match	It changes or hides real data	Flag the conflict
+Thinking a schema catches wrong totals	A schema checks shape, not math	Calculate and compare in code
+Free-text findings with no tag	You can't group dismissals	Add detected_pattern
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| "It's wrong, try again" | The model does not know what to fix | Send the document, old output and errors |
-| Retrying for missing data | The model may invent it | Provide the source or return `null` |
-| Retrying until conflicting numbers match | It changes or hides real data | Flag the conflict |
-| Thinking a schema catches wrong totals | A schema checks shape, not math | Calculate and compare in code |
-| Free-text findings with no tag | You can't group dismissals | Add `detected_pattern` |
+How it may be asked: When will a retry fail? How do you analyze false positives?
 
-**How it may be asked:** When will a retry fail? How do you analyze false positives?
+5.1 Conversation context in long interactions
 
----
+Idea: Context is limited. Keep important facts exact and easy to see, and remove noise.
 
-# 5.1 Conversation context in long interactions
+بالعربي: الأرقام المهمة تفضل زي ما هي، والزيادة تتشال.
 
-**Idea:** Context is limited. Keep important facts exact and easy to see, and remove noise.
+Analogy: A support agent keeps the order number on a sticky note, not inside a pile of papers.
 
-**بالعربي:** الأرقام المهمة تفضل زي ما هي، والزيادة تتشال.
-
-**Analogy:** A support agent keeps the order number on a sticky note, not inside a pile of papers.
-
-## Problems and fixes
-
-| Problem | What you see | Fix |
-|---|---|---|
-| Progressive summarization | "$247.50 by Dec 28" becomes "a refund soon" | Case facts block |
-| Lost in the middle | Middle reports are ignored | Key findings first, then section headers |
-| Tool result bloat | 40 fields returned, 5 needed | Trim the output |
-| Stateless API | The model forgets earlier turns | Send the conversation history |
-| Verbose subagent output | Long text, no sources | Structured data with dates and sources |
+Problems and fixes
+Problem	What you see	Fix
+Progressive summarization	"$247.50 by Dec 28" becomes "a refund soon"	Case facts block
+Lost in the middle	Middle reports are ignored	Key findings first, then section headers
+Tool result bloat	40 fields returned, 5 needed	Trim the output
+Stateless API	The model forgets earlier turns	Send the conversation history
+Verbose subagent output	Long text, no sources	Structured data with dates and sources
 
 A sliding window keeps only recent messages. Old facts drop out unless you save them. Tool definitions also use context.
 
-## Examples
-
-```ts
+Examples
+ts
 // Case facts: in every prompt, outside the summarized history
 const system = `${instructions}
 <case_facts>${JSON.stringify([{ orderId: "A-1001", refund: 247.5, status: "pending" }])}</case_facts>`;
@@ -419,14 +548,10 @@ const system = `${instructions}
 // Trim before the result enters the history
 const trim = (o) => ({ orderId: o.id, status: o.status, total: o.total,
   deliveredAt: o.deliveredAt, returnEligible: o.returnEligible });
-```
-
-```json
+json
 { "fact": "Market grew 12%", "source": "report.pdf p.4",
   "date": "2025", "method": "sales data", "relevance": 0.9 }
-```
-
-```md
+md
 # Key findings
 - [R1] Sales up 12% (2025)
 - [R2] Churn is 8%, main cause: price
@@ -434,113 +559,168 @@ const trim = (o) => ({ orderId: o.id, status: o.status, total: o.total,
 # Details
 ## Report 1: Sales
 ## Report 2: Churn
-```
 
 Why dates matter: 8% growth in 2023 and 12% in 2025 are not a contradiction.
 
-## The common mistakes
+The common mistakes
+Mistake	Why it's bad	Do this
+Summarizing exact values	Amounts and dates become vague	Keep them in a case facts block
+Only using a bigger context window	Noise and position effects stay	Trim and organize the input
+Keeping full tool results	Tokens are wasted on unused fields	Keep only relevant fields
+Joining reports with no structure	The middle gets missed	Summary first and headers
+Subagents returning facts without dates or sources	No citation, false conflicts	Require metadata
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| Summarizing exact values | Amounts and dates become vague | Keep them in a case facts block |
-| Only using a bigger context window | Noise and position effects stay | Trim and organize the input |
-| Keeping full tool results | Tokens are wasted on unused fields | Keep only relevant fields |
-| Joining reports with no structure | The middle gets missed | Summary first and headers |
-| Subagents returning facts without dates or sources | No citation, false conflicts | Require metadata |
+How it may be asked: A support bot gives a wrong amount, or a synthesis agent misses findings from middle reports.
 
-**How it may be asked:** A support bot gives a wrong amount, or a synthesis agent misses findings from middle reports.
+5.2 Escalation and ambiguity
 
----
+Idea: Use clear rules for when to solve, ask, or hand over.
 
-# 5.4 Context in large codebase exploration
+بالعربي: طلب إنسان → حوّله فوراً. متضايق بس → حل المشكلة. السياسة ساكتة → escalate.
 
-**Idea:** Save findings outside the conversation, and keep noisy searches away from the main agent.
+Situation	Action
+Customer asks for a human	Escalate immediately, without investigating first
+Frustrated, but the issue is simple	Acknowledge and solve; escalate if they ask for a human
+Policy is silent, unclear, or needs an exception	Escalate
+No progress is possible	Escalate
+Several customers match	Ask for another identifier
+text
+Customer: "This is ridiculous, my order is late!"
+Agent: "I'm sorry. I can check it right now."   (solvable, no human requested)
 
-**بالعربي:** احفظ بره المحادثة، وابعت subagents للشغل اللي بيعمل دوشة.
+Customer: "I want a real person."
+Agent: escalate_to_human                          (explicit request)
+The common mistakes
+Mistake	Why it's bad	Do this
+Investigating after a request for a human	Ignores the customer's choice	Escalate immediately
+Escalating every angry customer	Humans get easy cases	Offer a solution first
+Using sentiment or confidence scores	They don't show real complexity	Explicit criteria and few-shot examples
+Guessing between matching records	Wrong account	Ask for an identifier
 
-**Analogy:** A detective keeps a notebook, sends assistants to search rooms, and continues tomorrow from the case file.
+How it may be asked: A customer asks for a competitor price match, and the policy only covers your own site.
 
-**Warning sign (context degradation):** The agent says "typically, a service does this" instead of naming the real classes it found.
+5.4 Context in large codebase exploration
 
-## Tools
+Idea: Save findings outside the conversation, and keep noisy searches away from the main agent.
 
-| Tool | Use it when |
-|---|---|
-| Scratchpad file | Findings must survive a long session |
-| Subagent | A search creates a lot of output |
-| `/compact` | The context is filling up |
-| State manifest | A workflow may crash and resume |
+بالعربي: احفظ بره المحادثة، وابعت subagents للشغل اللي بيعمل دوشة.
 
-## Examples
+Analogy: A detective keeps a notebook, sends assistants to search rooms, and continues tomorrow from the case file.
 
-```md
+Warning sign (context degradation): The agent says "typically, a service does this" instead of naming the real classes it found.
+
+Tools
+Tool	Use it when
+Scratchpad file	Findings must survive a long session
+Subagent	A search creates a lot of output
+/compact	The context is filling up
+State manifest	A workflow may crash and resume
+Examples
+md
 <!-- scratchpad.md -->
 - Refund flow: RefundController -> RefundService -> PaymentGateway.reverse()
 - Tests: tests/refund/*.spec.ts
 - Open question: who retries failed refunds?
-```
-
-```json
+json
 { "agentId": "trace-refunds", "status": "in_progress",
   "findings": ["RefundService calls PaymentGateway.reverse()"],
   "checkedFiles": ["service.ts"], "remainingFiles": ["retry.ts"] }
-```
-
-## Crash recovery
-1. Each agent saves its state while it works.
-2. The manifest lists the agents, their status and their state files.
-3. On resume, the coordinator reads the manifest.
-4. It skips finished work and puts saved state into the new prompts.
-5. It retries transient failures and escalates permission failures.
+Crash recovery
+Each agent saves its state while it works.
+The manifest lists the agents, their status and their state files.
+On resume, the coordinator reads the manifest.
+It skips finished work and puts saved state into the new prompts.
+It retries transient failures and escalates permission failures.
 
 Between phases, summarize the last phase and give the summary to the next subagents.
 
-## The common mistakes
+The common mistakes
+Mistake	Why it's bad	Do this
+Running /compact before saving findings	Exact details can be lost	Write the scratchpad first
+Doing all searches in the main agent	Noise fills the context	Send focused subagents
+Saving state only at the end	A crash loses everything	Save during the work
+Saving status without progress	Work is repeated	Save findings, checked and remaining items
+Marking a task done before its output is saved	The result can be lost and never redone	Save output, then mark done
 
-| Mistake | Why it's bad | Do this |
-|---|---|---|
-| Running `/compact` before saving findings | Exact details can be lost | Write the scratchpad first |
-| Doing all searches in the main agent | Noise fills the context | Send focused subagents |
-| Saving state only at the end | A crash loses everything | Save during the work |
-| Saving status without progress | Work is repeated | Save findings, checked and remaining items |
-| Marking a task done before its output is saved | The result can be lost and never redone | Save output, then mark done |
+How it may be asked: An agent forgets early discoveries, or a multi-agent job crashes.
 
-**How it may be asked:** An agent forgets early discoveries, or a multi-agent job crashes.
+Similar things: what is the difference?
+Pair	Difference
+Trimming vs PostToolUse	Trimming is the goal. The hook is one way to do it
+Case facts vs Scratchpad	Sent in every prompt vs saved in a file and read when needed
+Scratchpad vs Manifest	What we learned vs where we stopped
+Partial results vs Manifest	A message to decide now vs saved progress for later
+Manifest vs --resume	State your code saves vs a saved conversation
+/compact vs New session with summary	Shorter history vs a clean start without stale data
+Fork vs Subagent	Copy the history to try a path vs a separate context for one job
+Structured error vs Hook	Reports a failure vs prevents an action
+Hook vs Few-shot	Guarantees a rule vs improves judgment and format
+Schema vs Code validation	Checks shape vs checks meaning
+any vs Forced tool	The model picks vs you pick
+Retry vs Flag	The model's mistake vs the source's problem
+Gate vs Prompt	Guarantees step order vs only guides it
+Frustration vs Request for a human	Solve first vs escalate now
+Keywords that point to the answer
+The question says	Think of
+"must always", "guarantee", "compliance"	Hook
+"inconsistent format", "ambiguous cases"	Few-shot
+"exact amounts are lost"	Case facts block
+"middle findings are missed"	Summary first and headers
+"context is filling up"	/compact, trimming, subagent
+"typical patterns"	Scratchpad and subagents
+"crash", "resume the workflow"	State manifest
+"files changed since last session"	Name the files, or start fresh
+"compare approaches"	Fork
+"unknown document type"	tool_choice: any
+"valid JSON but wrong values"	Code validation
+"model invents missing values"	Nullable fields
+"keeps retrying", "Operation failed"	Structured error with isRetryable
+"developers dismiss findings"	detected_pattern
+"before", "must verify first"	Prerequisite gate
+"human can't see the conversation"	Structured handoff
+"asks for a human", "policy does not mention"	Escalate
+"multiple matches"	Ask for another identifier
+"loop stops early", "when to terminate"	stop_reason, not text or a low cap
+"too many tools", "wrong tool selected"	Scope tools by role
+"similar tools", "minimal descriptions"	Improve descriptions first
+"false positives", "developers lose trust"	Explicit criteria; disable the noisy category
+"frequent simple checks", "extra round trips"	Narrow cross-role tool
+My weak spots (read these first before the exam)
+Name the root cause, not only the fix.
+Lost in the middle: fix it with order and headers. A scratchpad alone is not enough.
+Fork copies the history. It does not help a forgetful session.
+State files need progress, not only findings.
+tool_choice: sometimes = auto, unknown type = any, known tool = forced.
+A schema checks shape and type. Code checks meaning (age -5 and discount 150 are semantic).
+Retry does not fix conflicting or wrong source data. Flag it.
+A retry needs the failed output too, not only the document and the error.
+An explicit request for a human means escalate now, even if the issue is easy.
+Check what the question asks: an "anti-pattern" question wants the bad option.
+Practice questions
 
----
+Q1 (1.5). A bot must never refund over $500. A) Stronger prompt B) Few-shot C) PreToolUse hook D) PostToolUse hook
 
-# Similar things: what is the difference?
+Q2 (1.7). Most of a service was refactored since yesterday's analysis. A) Resume B) Fork C) New session with a structured summary D) /compact
 
-| Pair | Difference |
-|---|---|
-| Trimming vs `PostToolUse` | Trimming is the goal. The hook is one way to do it |
-| Case facts vs Scratchpad | Sent in every prompt vs saved in a file and read when needed |
-| Scratchpad vs Manifest | What we learned vs where we stopped |
-| Partial results vs Manifest | A message to decide now vs saved progress for later |
-| Manifest vs `--resume` | State your code saves vs a saved conversation |
-| `/compact` vs New session with summary | Shorter history vs a clean start without stale data |
-| Fork vs Subagent | Copy the history to try a path vs a separate context for one job |
-| Structured error vs Hook | Reports a failure vs prevents an action |
-| Hook vs Few-shot | Guarantees a rule vs improves judgment and format |
-| Schema vs Code validation | Checks shape vs checks meaning |
-| `any` vs Forced tool | The model picks vs you pick |
-| Retry vs Flag | The model's mistake vs the source's problem |
+Q3 (2.2). A database times out and the tool returns []. What is the best fix? A) Retry every empty result B) Return isError: true with a transient, retryable category C) Tell the model to doubt empty lists D) Stop the workflow
 
-# Keywords that point to the answer
+Q4 (4.2). The review format changes between runs despite detailed instructions. A) 2-4 few-shot examples B) Larger model C) Longer instructions D) A hook on every response
 
-| The question says | Think of |
-|---|---|
-| "must always", "guarantee", "compliance" | Hook |
-| "inconsistent format", "ambiguous cases" | Few-shot |
-| "exact amounts are lost" | Case facts block |
-| "middle findings are missed" | Summary first and headers |
-| "context is filling up" | `/compact`, trimming, subagent |
-| "typical patterns" | Scratchpad and subagents |
-| "crash", "resume the workflow" | State manifest |
-| "files changed since last session" | Name the files, or start fresh |
-| "compare approaches" | Fork |
-| "unknown document type" | `tool_choice: any` |
-| "valid JSON but wrong values" | Code validation |
-| "model invents missing values" | Nullable fields |
-| "keeps retrying", "Operation failed" | Structured error with `isRetryable` |
-| "developers dismiss findings" | `detected_pattern` |
+Q5 (4.3). Every upload must become structured data, and the document type is unknown. A) auto B) any C) Force extract_invoice D) Ask for JSON in text
+
+Q6 (4.4). An invoice's items really do not add up to its printed total. A) Retry until they match B) Change the total C) Flag it with both values D) Stricter schema
+
+Q7 (5.1). A synthesis agent ignores the middle reports. A) /compact B) Key findings first and headers C) Manifest D) Fork
+
+Q8 (5.4). An agent says "typical patterns" after two hours. A) Scratchpad and subagents B) Few-shot C) PreToolUse hook D) Fork
+
+Answers
+Q	Answer	Why
+1	C	Only code before the call guarantees the block
+2	C	The old tool results are stale
+3	B	A failure must not look like "no results"
+4	A	Examples fix consistency better than more instructions
+5	B	A tool is required and the model must choose it
+6	C	The source is wrong, so a retry can't fix it
+7	B	This is the lost in the middle effect
+8	A	Findings are saved and noise is isolated
