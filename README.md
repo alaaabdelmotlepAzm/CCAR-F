@@ -1,6 +1,6 @@
 # Claude Certified Architect: Study Reference
  
-**Covers 26 task statements:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4
+**Covers 30 task statements:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6
  
 > This is not the whole exam. The "How it may be asked" lines and the practice questions are my own, based on the task wording. Check the official exam guide for the real format and content.
  
@@ -38,8 +38,12 @@
 | 4.2 Few-shot | How do I get consistent output and judgment? | Show 2-4 targeted examples |
 | 4.3 Structured output | How do I get output in a fixed shape? | Tool use with a JSON schema |
 | 4.4 Validation and retry | How do I fix bad extractions? | Check in code, then retry or flag |
+| 4.5 Batch processing | When do I use the cheaper, slower API? | Only when nobody is waiting |
+| 4.6 Multi-pass review | How do I catch more errors? | New instance and separate passes |
 | 5.1 Conversation context | How do I keep important facts in a long chat? | Keep exact facts visible, remove noise |
 | 5.4 Large codebases | How do I survive a long exploration? | Save findings outside the context |
+| 5.5 Human review | What do humans check, and when do I trust the model? | Segment accuracy, sampling, calibration |
+| 5.6 Provenance | How do I keep sources and uncertainty? | Claim-source mapping with dates |
  
 ## When to use each technique
  
@@ -98,6 +102,11 @@
 | **Refinement loop** | The first synthesis has gaps | Targeted search, then synthesize again |
 | **Prompt chaining** | The steps are known in advance | Per-file review, then integration pass |
 | **Dynamic decomposition** | Findings decide the next step | Tests for a legacy codebase |
+| **Message Batches API** | The work can wait up to 24 hours | Nightly tests; weekly audit |
+| **Synchronous API** | Someone is waiting for the result | Pre-merge check |
+| **Stratified sampling** | Measure errors in high-confidence results | Sample from each document type |
+| **Field-level confidence** | Route review attention | Only `due_date` goes to a human |
+| **Claim-source mapping** | Several sources are combined | URL, excerpt and date per claim |
 | **Coverage annotations** | Some sources failed | "Hydro: GAP, database unavailable" |
 | **Prerequisite gate** | A step must happen before another | Verify identity before a refund |
 | **Parallel decomposition** | One message has several concerns | Late order + double charge + address change |
@@ -1053,6 +1062,73 @@ The loop:
  
 ---
  
+# 4.5 Batch processing
+ 
+**Idea:** Cheaper but slower. Use it only when nobody is waiting.
+ 
+**بالعربي:** لو حد مستني النتيجة: synchronous. لو ممكن تستنى لبكرة: batch.
+ 
+**Analogy:** A laundry: you hand in many pieces, each with a tag, and collect them later.
+ 
+| Message Batches API | Synchronous API |
+|---|---|
+| 50% cheaper | Full price |
+| Up to 24h, no latency guarantee | Immediate |
+| Nightly reports, weekly audits | Pre-merge checks |
+ 
+- `custom_id` matches each result to its request.
+- No multi-turn tool calling inside a batch request.
+- Resubmit only the failed IDs, after fixing the cause (chunk long documents).
+- Test the prompt on a small sample first.
+ 
+```text
+Maximum gap between submissions = SLA - 24h
+SLA 30h -> at most 6h; every 4h leaves 2h spare
+```
+ 
+## The common mistakes
+ 
+| Mistake | Why it's bad | Do this |
+|---|---|---|
+| Batch for a blocking check | Developers may wait 24h | Synchronous API |
+| Counting on a fast batch | There is no guarantee | Plan for 24h |
+| Resubmitting everything | You pay twice | Only the failed `custom_id`s |
+| Large batch with an untested prompt | Many bad results | Refine on a sample |
+ 
+**How it may be asked:** Pick the API for a workflow, or a submission schedule for an SLA.
+ 
+---
+ 
+# 4.6 Multi-instance and multi-pass review
+ 
+**Idea:** The writer should not be the only reviewer, and big reviews are split.
+ 
+**بالعربي:** نسخة جديدة تراجع، ولفة لكل ملف وبعدها لفة للربط بين الملفات.
+ 
+**Analogy:** You miss your own typo, but a colleague sees it at once.
+ 
+```text
+Pass 1: each file alone       -> local bugs
+Pass 2: cross-file            -> data flow (dollars sent, cents expected)
+```
+ 
+- An independent instance has no generation reasoning. It beats "review carefully" or extended thinking.
+- A verification pass can report confidence per finding, to route some to humans.
+- Calibrate confidence against known results. It is not proof.
+ 
+## The common mistakes
+ 
+| Mistake | Why it's bad | Do this |
+|---|---|---|
+| Same session reviews its code | It keeps the same assumptions | New instance |
+| One pass over many files | Attention dilution | Per-file passes plus integration pass |
+| Only per-file passes | Cross-file bugs are missed | Add the cross-file pass |
+| Trusting raw confidence | It can be confidently wrong | Calibrate it first |
+ 
+**How it may be asked:** A self-review finds nothing, or a large review is inconsistent.
+ 
+---
+ 
 # 5.1 Conversation context in long interactions
  
 **Idea:** Context is limited. Keep important facts exact and easy to see, and remove noise.
@@ -1245,6 +1321,68 @@ Between phases, summarize the last phase and give the summary to the next subage
  
 ---
  
+# 5.5 Human review and confidence calibration
+ 
+**Idea:** You cannot review everything, so measure where errors are and send people there.
+ 
+**بالعربي:** المتوسط ممكن يخدع. قيس لكل نوع، وخد عينة حتى من اللي الموديل متأكد منه.
+ 
+**Analogy:** A class average of 90% can hide one subject that everyone fails.
+ 
+```json
+{ "total":  { "value": 500, "confidence": 0.97 },
+  "vendor": { "value": "ACME", "confidence": 0.45 } }
+```
+ 
+- Check accuracy by **document type** and **field** before automating.
+- Take a **stratified random sample** of high-confidence extractions.
+- Set thresholds with a **labeled validation set** (documents with known answers).
+- Send low-confidence, ambiguous or contradictory cases to humans.
+ 
+## The common mistakes
+ 
+| Mistake | Why it's bad | Do this |
+|---|---|---|
+| Trusting 97% overall | It can hide a weak segment | Measure each type and field |
+| Reviewing only low confidence | Confident errors are missed | Sample the high-confidence ones too |
+| Using raw confidence | The number may not be true | Calibrate on labeled data |
+ 
+**How it may be asked:** A manager wants to stop review because overall accuracy is high.
+ 
+---
+ 
+# 5.6 Provenance and uncertainty in synthesis
+ 
+**Idea:** Never lose who said what, and when.
+ 
+**بالعربي:** كل معلومة معاها مصدرها وتاريخها، ولو فيه تعارض اعرض الاتنين.
+ 
+**Analogy:** A research paper: every number has its reference.
+ 
+```json
+{ "claim": "Market grew 8%", "source": "url", "excerpt": "...", "date": "2023" }
+```
+ 
+| Situation | Do this |
+|---|---|
+| Two credible sources conflict | Show both with sources |
+| Numbers from different years | Treat as change over time, not a conflict |
+| Report structure | Separate established and contested findings |
+| Content types | Tables for money, prose for news, lists for technical findings |
+ 
+## The common mistakes
+ 
+| Mistake | Why it's bad | Do this |
+|---|---|---|
+| Summarizing without sources | Claims can't be verified | Keep claim-source mappings |
+| Picking one of two values | An unsupported choice | Annotate the conflict |
+| Missing dates | Old and new look contradictory | Require dates |
+| One format for everything | Harder to read | Match format to content |
+ 
+**How it may be asked:** A report has no citations, or two sources give different statistics.
+ 
+---
+ 
 # Similar things: what is the difference?
  
 | Pair | Difference |
@@ -1307,6 +1445,11 @@ Between phases, summarize the last phase and give the summary to the next subage
 | "many exploratory calls" | MCP resource |
 | "find callers", "find by name" | Grep, Glob |
 | "text is not unique" | Read + Write |
+| "overnight", "cost savings" | Batch API |
+| "developers wait", "blocking" | Synchronous API |
+| "review its own code" | Independent instance |
+| "97% overall", "reduce human review" | Accuracy by segment, stratified sampling |
+| "citations lost", "conflicting statistics" | Claim-source mapping; show both |
 | "frequent simple checks", "extra round trips" | Narrow cross-role tool |
  
 # My weak spots (read these first before the exam)
