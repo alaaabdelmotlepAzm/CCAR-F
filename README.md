@@ -1,6 +1,6 @@
 # Claude Certified Architect: Study Reference
  
-**Covers 24 task statements:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4
+**Covers 26 task statements:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4
  
 > This is not the whole exam. The "How it may be asked" lines and the practice questions are my own, based on the task wording. Check the official exam guide for the real format and content.
  
@@ -26,6 +26,8 @@
 | 2.2 MCP errors | How should a tool report a failure? | Say what failed and if a retry helps |
 | 2.1 Tool descriptions | How does the model pick the right tool? | Clear descriptions with boundaries |
 | 2.3 Tool distribution | Which tools does each agent get? | Few tools, scoped by role |
+| 2.4 MCP servers | How do I plug in external tools and data? | Right scope, secrets as `${VAR}` |
+| 2.5 Built-in tools | Which tool searches, reads or changes files? | Grep, Glob, Read, Write, Edit, Bash |
 | 3.1 CLAUDE.md | Where do project instructions live? | User, project or directory level |
 | 3.2 Commands and skills | How do I save a repeated workflow? | `/name`, team or personal |
 | 3.3 Path rules | How do I load rules only when relevant? | `paths` globs in `.claude/rules/` |
@@ -58,6 +60,13 @@
 | **`@import` / `.claude/rules/`** | The instruction file is too big | `testing.md`, `deployment.md` |
 | **Permission deny rule** | Something must be forbidden | `git push --force`; reading `.env` |
 | **Command hook** | An action must run every time | Format or lint after an edit |
+| **Grep** | Search inside files | All callers of `processRefund` |
+| **Glob** | Find files by name or path | `**/*.test.tsx` |
+| **Edit** | Change one unique piece of text | Fix one line |
+| **Read + Write** | `Edit` text is not unique | `return null;` appears 4 times |
+| **`.mcp.json`** | The team needs the same MCP server | Shared Jira server |
+| **`~/.claude.json`** | A personal or experimental server | Trying a new server |
+| **MCP resource** | The agent explores to learn what exists | Database schema; issue list |
 | **Command or skill** | A task you run sometimes | `/review`, `/deploy` |
 | **`context: fork`** | A skill produces noisy or exploratory output | Codebase analysis; brainstorming |
 | **`argument-hint`** | A command needs input | `[ticket-id]` |
@@ -521,6 +530,80 @@ tool_choice: { type: "auto" }
 | Forcing the same tool every turn | The agent can't move on | Force once, then `auto` |
  
 **How it may be asked:** A synthesis agent searches the web when it should not, or a coordinator is slowed by many small fact checks.
+ 
+---
+ 
+# 2.4 Integrating MCP servers
+ 
+**Idea:** MCP plugs external tools and data into the agent. Choose who gets it, and keep secrets out of git.
+ 
+**بالعربي:** `.mcp.json` للفريق، `~/.claude.json` ليك إنت، والـ token يتكتب كمتغير.
+ 
+**Analogy:** A USB port: one standard way to plug in GitHub, Jira or a database.
+ 
+```json
+{ "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }
+    } } }
+```
+ 
+| Tool | Resource |
+|---|---|
+| An action (`create_issue`) | Content to read (issue list, schema) |
+ 
+- Tools from all configured servers are available at the same time.
+- A resource shows what data exists, so there are fewer exploratory calls.
+- Use an existing server for standard tools (Jira). Build a custom one for team workflows.
+ 
+## The common mistakes
+ 
+| Mistake | Why it's bad | Do this |
+|---|---|---|
+| Real token in `.mcp.json` | The secret leaks into git | Use `${VAR}` |
+| Team server in `~/.claude.json` | Teammates don't get it | Use `.mcp.json` |
+| Short MCP tool descriptions | The agent prefers built-in tools such as `Grep` | Describe abilities and outputs |
+| Many calls to discover data | Wasted time and context | Expose a resource |
+| Custom server for Jira | Extra maintenance | Use an existing server |
+ 
+**How it may be asked:** A teammate is missing tools, or the agent ignores a better MCP tool.
+ 
+---
+ 
+# 2.5 Built-in tools
+ 
+**Idea:** Pick the tool by what you are looking for or changing.
+ 
+**بالعربي:** Grep جوه الملفات، Glob على الأسامي، ولو Edit فشل: Read وبعدين Write.
+ 
+**Analogy:** In a library, Glob searches titles, Grep searches inside books, Read opens one.
+ 
+| Tool | Use it to |
+|---|---|
+| Grep | Search file contents |
+| Glob | Find files by name or path pattern |
+| Read | Load a whole file |
+| Write | Create or replace a whole file |
+| Edit | Change one unique piece of text |
+| Bash | Run commands |
+ 
+- Explore step by step: Grep for entry points, Read, follow imports.
+- Wrapper modules: list all exported names, then Grep each one.
+- `Edit` not unique: add surrounding lines, or Read + Write (the exam's fallback).
+ 
+## The common mistakes
+ 
+| Mistake | Why it's bad | Do this |
+|---|---|---|
+| Glob to find a function call | It only matches file names | Use Grep |
+| Reading every file first | Fills the context | Grep, then Read |
+| Repeating a non-unique Edit | It fails again | Read + Write |
+| Write without Read | Code can be lost | Read first |
+| Searching one name only | Aliases are missed | Search all exported names |
+ 
+**How it may be asked:** Find all test files, find callers of a function, or recover from a failed Edit.
  
 ---
  
@@ -1220,6 +1303,10 @@ Between phases, summarize the last phase and give the summary to the next subage
 | "many files, inconsistent review" | Per-file passes plus integration pass |
 | "open-ended", "unknown cause" | Dynamic decomposition |
 | "source unavailable", "partial results" | Structured error plus coverage annotations |
+| "shared tools", "credentials" | `.mcp.json` with `${VAR}` |
+| "many exploratory calls" | MCP resource |
+| "find callers", "find by name" | Grep, Glob |
+| "text is not unique" | Read + Write |
 | "frequent simple checks", "extra round trips" | Narrow cross-role tool |
  
 # My weak spots (read these first before the exam)
